@@ -1,0 +1,62 @@
+{
+  "name": "cuedeck",
+  "productName": "CueDeck",
+  "version": "0.2.0",
+  "description": "Logiciel de régie : cues audio, vidéo, image et texte pour présentations et cérémonies",
+  "main": "main.js",
+  "updateRepo": "te2dyn/CueDeck",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/te2dyn/CueDeck.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "build": {
+    "appId": "app.cuedeck.prototype",
+    "productName": "CueDeck",
+    "files": [
+      "main.js",
+      "preload.js",
+      "updater.js",
+      "src/**/*"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "cuedeck",
+        "name": "Projet CueDeck",
+        "role": "Editor"
+      }
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "te2dyn",
+      "repo": "CueDeck",
+      "releaseType": "release"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] },
+        { "target": "zip", "arch": ["x64", "arm64"] }
+      ],
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}",
+      "category": "public.app-category.video"
+    },
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "runAfterFinish": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}

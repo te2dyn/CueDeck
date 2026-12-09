@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'self' file: blob:">
+  <title>CueDeck</title>
+  <link rel="stylesheet" href="control.css">
+</head>
+<body class="mode-edit">
+  <header id="topbar">
+    <div class="brand">Cue<span>Deck</span></div>
+    <div class="mode-switch" role="tablist">
+      <button data-mode="edit" class="active" title="Mode Création (⌘E)">Création</button>
+      <button data-mode="show" title="Mode Show (⌘E)">Show</button>
+    </div>
+    <button id="go-btn" title="Lancer la cue sélectionnée (Espace)">GO</button>
+    <div id="next-info">
+      <div class="label">Prochaine cue</div>
+      <div id="next-name">—</div>
+    </div>
+    <div class="spacer"></div>
+    <button id="black-btn" class="ctl" title="Écran noir en fondu (B)">Écran noir</button>
+    <button id="panic-btn" class="ctl danger" title="Tout arrêter en fondu (Échap) — deux fois = coupure immédiate">Tout arrêter</button>
+    <div class="clocks">
+      <div id="clock">--:--:--</div>
+      <div id="show-timer" title="Temps depuis le premier GO (clic pour remettre à zéro)">Show 00:00:00</div>
+    </div>
+  </header>
+
+  <div id="toolbar">
+    <span class="tb-label">Ajouter :</span>
+    <button data-add="audio"><i style="--c:#4fa3ff">♪</i>Audio</button>
+    <button data-add="video"><i style="--c:#b07cff">▶</i>Vidéo</button>
+    <button data-add="image"><i style="--c:#3fcf8e">▣</i>Image</button>
+    <button data-add="text"><i style="--c:#ffb547">T</i>Texte</button>
+    <span class="sep"></span>
+    <button data-add="fade"><i style="--c:#ff7ab6">◢</i>Fondu</button>
+    <button data-add="stop"><i style="--c:#ff5c5c">■</i>Stop</button>
+    <button data-add="black"><i style="--c:#8a8f98">●</i>Noir</button>
+    <button data-add="memo"><i style="--c:#c9c9c9">✎</i>Mémo</button>
+    <span class="spacer"></span>
+    <button id="dup-btn" title="Dupliquer (⌘D)">Dupliquer</button>
+    <button id="del-btn" title="Supprimer (Suppr)">Supprimer</button>
+  </div>
+
+  <main>
+    <section id="list-pane">
+      <table id="cue-table">
+        <thead>
+          <tr>
+            <th class="c-ph"></th><th class="c-num">N°</th><th class="c-type"></th><th class="c-name">Cue</th>
+            <th class="c-pre">Pré-attente</th><th class="c-dur">Durée</th><th class="c-cont" title="Enchaînement">↧</th><th class="c-status">Lecture</th>
+          </tr>
+        </thead>
+        <tbody id="cue-body"></tbody>
+      </table>
+      <div id="empty-hint">
+        <div class="big">Glissez vos fichiers audio, vidéo ou images ici</div>
+        <div>ou utilisez les boutons « Ajouter » ci-dessus</div>
+      </div>
+      <div id="drop-overlay">Déposer pour créer des cues</div>
+    </section>
+
+    <aside id="inspector"></aside>
+
+    <aside id="show-panel">
+      <div class="sp-label">Prochaine cue</div>
+      <div id="sp-next"></div>
+      <div class="sp-label">Notes de régie</div>
+      <div id="sp-notes"></div>
+      <div class="sp-label">Suivante</div>
+      <div id="sp-after"></div>
+    </aside>
+  </main>
+
+  <section id="hot-pane">
+    <div class="hp-head">Médias prioritaires <span class="sub">— une touche lance, la même touche arrête, sans toucher au déroulé</span><span class="spacer"></span><button id="hot-add">+ Ajouter</button></div>
+    <div id="hot-list"></div>
+  </section>
+
+  <section id="active-pane">
+    <div class="ap-head">En cours <span id="active-count"></span></div>
+    <div id="active-list"><div class="ap-empty">Aucune cue en cours</div></div>
+  </section>
+
+  <footer>
+    <label>Sortie vidéo <select id="display-select"></select></label>
+    <label>Sortie audio <select id="audio-select"></select></label>
+    <span class="spacer"></span>
+    <button id="update-btn" hidden></button>
+    <span id="project-name">Sans titre</span>
+    <span id="app-version"></span>
+    <span class="hint">Espace = GO · Échap = tout arrêter · ↑↓ = déplacer · B = noir</span>
+  </footer>
+
+  <div id="toasts"></div>
+  <script src="control.js"></script>
+</body>
+</html>
