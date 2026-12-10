@@ -3,6 +3,7 @@
 const { app, BrowserWindow, ipcMain, dialog, screen, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { execFile } = require('child_process');
 const updater = require('./updater');
 
 let controlWin = null;
@@ -28,6 +29,7 @@ function createControl() {
     webPreferences: webPrefs,
   });
   controlWin.loadFile(path.join(__dirname, 'src/control/index.html'));
+  controlWin.webContents.on('did-finish-load', checkMirror);
 
   controlWin.on('close', (e) => {
     if (!dirty) return;
@@ -104,10 +106,30 @@ function listDisplays() {
 }
 
 function notifyDisplays() {
+  checkMirror();
   if (controlWin) controlWin.webContents.send('displays-changed', listDisplays());
   const lost = outputTarget !== 'auto' && outputTarget !== 'window'
     && !screen.getAllDisplays().some((d) => String(d.id) === String(outputTarget));
   if (outputTarget === 'auto' || lost) createOutput();
+}
+
+// ---------- Détection de la recopie vidéo (macOS) ----------
+// En recopie, macOS ne présente qu'un seul écran : le public verrait la régie.
+let mirrorTimer = null;
+function checkMirror() {
+  if (!isMac) return;
+  clearTimeout(mirrorTimer);
+  mirrorTimer = setTimeout(() => {
+    execFile('/usr/sbin/system_profiler', ['SPDisplaysDataType', '-json'], { timeout: 15000 }, (err, out) => {
+      if (err || !controlWin) return;
+      try {
+        const data = JSON.parse(out);
+        const mirrored = (data.SPDisplaysDataType || []).some((gpu) =>
+          (gpu.spdisplays_ndrvs || []).some((d) => d.spdisplays_mirror === 'spdisplays_on'));
+        controlWin.webContents.send('mirror-status', mirrored);
+      } catch { /* format inattendu : on ignore */ }
+    });
+  }, 800);
 }
 
 // ---------- Menus ----------
@@ -183,6 +205,10 @@ ipcMain.on('to-control', (_e, msg) => { if (controlWin) controlWin.webContents.s
 ipcMain.handle('displays', () => listDisplays());
 ipcMain.handle('app-version', () => app.getVersion());
 ipcMain.on('check-updates', () => updater.checkManually());
+ipcMain.on('open-display-settings', () => {
+  if (isMac) shell.openExternal('x-apple.systempreferences:com.apple.Displays-Settings.extension');
+  else if (process.platform === 'win32') shell.openExternal('ms-settings:display');
+});
 ipcMain.handle('set-output', (_e, target) => { outputTarget = target || 'auto'; createOutput(); return true; });
 
 ipcMain.on('set-dirty', (_e, value, title) => {
@@ -255,6 +281,7 @@ app.whenReady().then(() => {
   updater.init({ getWindow: () => controlWin, isDirty: () => dirty, markClean: () => { dirty = false; } });
   screen.on('display-added', notifyDisplays);
   screen.on('display-removed', notifyDisplays);
+  screen.on('display-metrics-changed', checkMirror);
 });
 
 app.on('window-all-closed', () => app.quit());

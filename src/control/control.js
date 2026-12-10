@@ -773,6 +773,9 @@ function renderPreview(cue) {
   if (cue.type === 'image') { box.innerHTML = `<img src="${esc(url)}" alt="">`; return; }
   const tag = cue.type === 'video' ? 'video' : 'audio';
   box.innerHTML = `<${tag} src="${esc(url)}" controls preload="metadata"></${tag}>`;
+  const media = box.querySelector(tag);
+  const dev = state.project.settings.audioDevice;
+  if (dev && media.setSinkId) media.setSinkId(dev).catch(() => {}); // pré-écoute sur la sortie choisie
   tools.innerHTML = '<button data-action="set-start">⇤ Début = position</button><button data-action="set-end">⇥ Fin = position</button>';
 }
 
@@ -858,9 +861,40 @@ async function refreshAudioDevices() {
   let devices = [];
   try { devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput'); } catch { /* ignore */ }
   const current = state.project.settings.audioDevice || '';
+  const list = devices.filter((d) => d.deviceId !== 'default');
+  const found = !current || list.some((d) => d.deviceId === current);
   sel.innerHTML = '<option value="">Sortie système par défaut</option>' +
-    devices.filter((d) => d.deviceId !== 'default').map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Sortie audio ' + (i + 1))}</option>`).join('');
-  sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+    list.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Sortie audio ' + (i + 1))}</option>`).join('') +
+    (found ? '' : `<option value="${esc(current)}">⚠ Sortie choisie débranchée</option>`);
+  sel.value = current;
+  sel.classList.toggle('missing', !found);
+
+  // On garde le choix : si la sortie revient, le son y retourne automatiquement
+  const wasMissing = state.audioMissing;
+  state.audioMissing = !found;
+  setAlert('audio', found ? null
+    : '⚠ <b>La sortie audio choisie n’est plus disponible</b> : le son part sur la sortie par défaut du système (souvent l’HDMI). Rebranchez-la ou choisissez une autre sortie en bas de l’écran.');
+  if (!found && !wasMissing) toast('Sortie audio choisie introuvable : le son part sur la sortie par défaut', 'error');
+  if (found && wasMissing) { toast('Sortie audio reconnectée'); applySink(); }
+}
+
+// Applique la sortie audio choisie partout : cues audio en cours, vidéos (fenêtre de sortie), pré-écoute
+function applySink() {
+  const dev = state.project.settings.audioDevice || '';
+  sendSink();
+  for (const inst of running.values()) if (inst.el && inst.el.setSinkId) inst.el.setSinkId(dev).catch(() => {});
+  const prev = $('#preview audio, #preview video');
+  if (prev && prev.setSinkId) prev.setSinkId(dev).catch(() => {});
+}
+
+// Bandeau d'alertes (recopie vidéo, sortie audio débranchée…)
+const alerts = {};
+function setAlert(key, html) {
+  if (html) alerts[key] = html; else delete alerts[key];
+  const bar = $('#alert-bar');
+  const items = Object.values(alerts);
+  bar.hidden = !items.length;
+  bar.innerHTML = items.map((h) => `<div class="alert">${h}</div>`).join('');
 }
 
 function sendSink() { api.toOutput({ cmd: 'sink', sinkId: state.project.settings.audioDevice || '' }); }
@@ -1056,10 +1090,21 @@ function bind() {
     state.project.settings.audioDevice = e.target.value;
     e.target.blur();
     markDirty();
-    sendSink();
-    for (const inst of running.values()) if (inst.el && inst.el.setSinkId) inst.el.setSinkId(e.target.value).catch(() => {});
+    applySink();
+    refreshAudioDevices();
   });
   api.onDisplaysChanged((list) => { refreshDisplays(list); toast('Configuration des écrans modifiée'); });
+  let mirrorWarned = false;
+  api.onMirrorStatus((mirrored) => {
+    setAlert('mirror', mirrored
+      ? '⚠ <b>Recopie vidéo activée</b> : le projecteur affiche la même chose que cet écran, le public verra la régie. <button data-action="display-settings">Ouvrir les réglages Moniteurs</button> puis « Utiliser comme : Moniteur étendu ».'
+      : null);
+    if (mirrored && !mirrorWarned) toast('Recopie vidéo activée : le public verra la régie', 'error');
+    mirrorWarned = mirrored;
+  });
+  $('#alert-bar').addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="display-settings"]')) api.openDisplaySettings();
+  });
   navigator.mediaDevices?.addEventListener?.('devicechange', refreshAudioDevices);
 
   // Menus

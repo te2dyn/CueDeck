@@ -192,3 +192,10 @@ body.mode-show:not(.has-hot) #hot-pane { display: none; }
 .hot-toggle { flex: none; padding: 4px 9px; }
 .hotkey-input { cursor: pointer; font-weight: 700; text-align: center; font-size: 15px; caret-color: transparent; }
 .hotkey-input:focus { border-color: var(--warn); background: #2a2412; }
+
+/* ---------- Bandeau d'alertes ---------- */
+#alert-bar:not([hidden]) { display: flex; flex-direction: column; gap: 1px; background: #5a1d1d; }
+#alert-bar .alert { padding: 8px 14px; background: #3a1616; color: #ffd0d0; font-size: 13px; }
+#alert-bar .alert b { color: #fff; }
+#alert-bar button { margin: 0 4px; padding: 3px 10px; font-size: 12px; background: #5a1d1d; border-color: #8a3030; color: #fff; }
+footer select.missing { border-color: var(--danger); color: #ffb3b3; }
