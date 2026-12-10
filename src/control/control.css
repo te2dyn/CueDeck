@@ -58,6 +58,8 @@ body.mode-show #toolbar { display: none; }
 
 /* ---------- Zone centrale ---------- */
 main { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+#side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+#side > aside { flex: 1; min-height: 0; }
 #list-pane { position: relative; overflow: auto; border-right: 1px solid var(--line); }
 #cue-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #cue-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--muted); font-weight: 500; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
@@ -199,3 +201,17 @@ body.mode-show:not(.has-hot) #hot-pane { display: none; }
 #alert-bar .alert b { color: #fff; }
 #alert-bar button { margin: 0 4px; padding: 3px 10px; font-size: 12px; background: #5a1d1d; border-color: #8a3030; color: #fff; }
 footer select.missing { border-color: var(--danger); color: #ffb3b3; }
+
+/* ---------- Aperçu de la sortie ---------- */
+#preview-pane { flex: none; padding: 10px 14px 12px; border-bottom: 1px solid var(--line); }
+.pv-head { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+.pv-head .sub { text-transform: none; letter-spacing: 0; margin-left: 2px; }
+.pv-head button { text-transform: none; letter-spacing: 0; font-size: 11px; padding: 2px 8px; }
+.pv-dot { width: 8px; height: 8px; border-radius: 50%; background: #5b616c; }
+#preview-pane.live .pv-dot { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+#pv-screen { position: relative; margin-top: 8px; aspect-ratio: 16 / 9; background: #000; border: 1px solid #3a4150; border-radius: 4px; overflow: hidden; }
+#pv-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+#preview-pane.live #pv-img { display: block; }
+#pv-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #5b616c; font-size: 12px; }
+#preview-pane.live #pv-wait { display: none; }
+#preview-pane.collapsed #pv-screen { display: none; }

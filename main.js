@@ -60,17 +60,21 @@ function pickDisplay() {
   return displays.find((x) => x.id !== primary.id) || null;
 }
 
+let outputDisplayId = null; // écran sur lequel la sortie est en plein écran (null = mode fenêtre)
+
 function createOutput() {
   if (outputWin) { outputWin.destroy(); outputWin = null; }
   const d = pickDisplay();
   const common = { backgroundColor: '#000000', show: false, webPreferences: webPrefs };
+  outputDisplayId = d ? d.id : null;
 
   if (d) {
     // Plein écran "sans bordure" sur l'écran choisi (évite l'animation d'espace macOS)
     outputWin = new BrowserWindow({
       ...common,
       x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
-      frame: false, resizable: false, movable: false, hasShadow: false,
+      frame: false, resizable: false, movable: false, hasShadow: false, thickFrame: false,
+      roundedCorners: false, // macOS : sinon les coins arrondis laissent voir le bureau
       enableLargerThanScreen: true, skipTaskbar: true, title: 'CueDeck — Sortie',
     });
     outputWin.setAlwaysOnTop(true, 'screen-saver');
@@ -86,14 +90,81 @@ function createOutput() {
   win.loadFile(path.join(__dirname, 'src/output/output.html'));
   win.once('ready-to-show', () => {
     win.showInactive();
+    fitOutput();
     if (controlWin) controlWin.focus();
   });
   win.on('closed', () => {
     if (outputWin !== win) return; // ancienne fenêtre remplacée
     outputWin = null;
+    outputDisplayId = null;
     if (controlWin) controlWin.webContents.send('output-event', { type: 'reset' });
   });
+  if (previewOn) startPreview();
   if (controlWin) controlWin.webContents.send('output-event', { type: 'reset' });
+}
+
+// Recale la sortie pour qu'elle couvre exactement tout l'écran : aucune bande du bureau ne doit
+// rester visible (changement de résolution du projecteur, écrans de résolutions/échelles différentes…).
+function fitOutput() {
+  if (!outputWin || outputDisplayId == null) return;
+  const d = screen.getAllDisplays().find((x) => x.id === outputDisplayId);
+  if (!d) return;
+  if (process.platform === 'win32') {
+    // Sous Windows, le vrai plein écran gère seul les échelles d'affichage mixtes.
+    if (!outputWin.isFullScreen()) {
+      outputWin.setBounds(d.bounds);
+      outputWin.setFullScreen(true);
+    }
+    return;
+  }
+  const b = outputWin.getBounds();
+  const t = d.bounds;
+  if (b.x !== t.x || b.y !== t.y || b.width !== t.width || b.height !== t.height) {
+    outputWin.setBounds(t);
+    outputWin.setBounds(t); // deuxième passe : nécessaire quand l'échelle change d'un écran à l'autre
+  }
+}
+
+// ---------- Aperçu de la sortie dans la régie ----------
+// Copie réelle de ce qu'affiche la fenêtre de sortie, réduite et envoyée ~10 fois par seconde.
+let previewOn = false;
+let previewPending = null;
+let previewTimer = null;
+let previewLast = 0;
+const PREVIEW_INTERVAL = 100;
+const PREVIEW_WIDTH = 640;
+
+function flushPreview() {
+  previewTimer = null;
+  const img = previewPending;
+  previewPending = null;
+  if (!img || !controlWin || img.isEmpty()) return;
+  previewLast = Date.now();
+  const size = img.getSize();
+  const small = size.width > PREVIEW_WIDTH ? img.resize({ width: PREVIEW_WIDTH, quality: 'good' }) : img;
+  controlWin.webContents.send('output-preview', {
+    url: 'data:image/jpeg;base64,' + small.toJPEG(80).toString('base64'),
+    width: size.width, height: size.height,
+  });
+}
+
+function startPreview() {
+  if (!outputWin) return;
+  const wc = outputWin.webContents;
+  try { wc.endFrameSubscription(); } catch { /* pas encore abonné */ }
+  wc.beginFrameSubscription(false, (image) => {
+    previewPending = image;
+    if (!previewTimer) previewTimer = setTimeout(flushPreview, Math.max(0, PREVIEW_INTERVAL - (Date.now() - previewLast)));
+  });
+  // Une image tout de suite, même si rien ne bouge à l'écran
+  wc.capturePage().then((img) => { if (!previewPending) { previewPending = img; flushPreview(); } }).catch(() => {});
+}
+
+function stopPreview() {
+  if (outputWin) { try { outputWin.webContents.endFrameSubscription(); } catch { /* ignore */ } }
+  clearTimeout(previewTimer);
+  previewTimer = null;
+  previewPending = null;
 }
 
 function listDisplays() {
@@ -111,6 +182,7 @@ function notifyDisplays() {
   const lost = outputTarget !== 'auto' && outputTarget !== 'window'
     && !screen.getAllDisplays().some((d) => String(d.id) === String(outputTarget));
   if (outputTarget === 'auto' || lost) createOutput();
+  else setTimeout(fitOutput, 300);
 }
 
 // ---------- Détection de la recopie vidéo (macOS) ----------
@@ -209,6 +281,10 @@ ipcMain.on('open-display-settings', () => {
   if (isMac) shell.openExternal('x-apple.systempreferences:com.apple.Displays-Settings.extension');
   else if (process.platform === 'win32') shell.openExternal('ms-settings:display');
 });
+ipcMain.on('preview-enable', (_e, on) => {
+  previewOn = !!on;
+  if (previewOn) startPreview(); else stopPreview();
+});
 ipcMain.handle('set-output', (_e, target) => { outputTarget = target || 'auto'; createOutput(); return true; });
 
 ipcMain.on('set-dirty', (_e, value, title) => {
@@ -281,7 +357,8 @@ app.whenReady().then(() => {
   updater.init({ getWindow: () => controlWin, isDirty: () => dirty, markClean: () => { dirty = false; } });
   screen.on('display-added', notifyDisplays);
   screen.on('display-removed', notifyDisplays);
-  screen.on('display-metrics-changed', checkMirror);
+  screen.on('display-metrics-changed', () => { checkMirror(); setTimeout(fitOutput, 300); });
+  setInterval(fitOutput, 2000); // filet de sécurité : la sortie doit toujours couvrir tout l'écran
 });
 
 app.on('window-all-closed', () => app.quit());

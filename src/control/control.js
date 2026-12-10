@@ -1152,9 +1152,39 @@ function bind() {
 }
 
 // ---------------------------------------------------------------------
+// Aperçu de la sortie (copie réduite de ce que voit le public)
+// ---------------------------------------------------------------------
+function setupPreview() {
+  const pane = $('#preview-pane');
+  const img = $('#pv-img');
+  let shown = localStorage.getItem('previewHidden') !== '1';
+  const apply = () => {
+    pane.classList.toggle('collapsed', !shown);
+    $('#pv-toggle').textContent = shown ? 'Masquer' : 'Afficher';
+    api.enablePreview(shown);
+  };
+  $('#pv-toggle').addEventListener('click', () => {
+    shown = !shown;
+    localStorage.setItem('previewHidden', shown ? '0' : '1');
+    apply();
+  });
+  api.onOutputPreview((f) => {
+    img.src = f.url;
+    $('#pv-screen').style.aspectRatio = `${f.width} / ${f.height}`;
+    $('#pv-info').textContent = `${f.width}×${f.height}`;
+    pane.classList.add('live');
+  });
+  api.onOutputEvent((m) => {
+    if (m.type === 'reset') { pane.classList.remove('live'); $('#pv-info').textContent = ''; }
+  });
+  apply();
+}
+
+// ---------------------------------------------------------------------
 // Démarrage
 // ---------------------------------------------------------------------
 bind();
+setupPreview();
 refreshDisplays().then(() => {
   const saved = localStorage.getItem('outputTarget');
   if (saved && saved !== 'auto') api.setOutput(saved);

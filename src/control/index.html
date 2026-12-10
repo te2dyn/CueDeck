@@ -64,7 +64,16 @@
       <div id="drop-overlay">Déposer pour créer des cues</div>
     </section>
 
-    <aside id="inspector"></aside>
+    <div id="side">
+      <section id="preview-pane">
+        <div class="pv-head">
+          <span class="pv-dot"></span>Aperçu de la sortie <span id="pv-info" class="sub"></span>
+          <span class="spacer"></span>
+          <button id="pv-toggle" title="Afficher ou masquer l'aperçu">Masquer</button>
+        </div>
+        <div id="pv-screen"><img id="pv-img" alt=""><div id="pv-wait">Fenêtre de sortie fermée</div></div>
+      </section>
+      <aside id="inspector"></aside>
 
     <aside id="show-panel">
       <div class="sp-label">Prochaine cue</div>
@@ -74,6 +83,7 @@
       <div class="sp-label">Suivante</div>
       <div id="sp-after"></div>
     </aside>
+    </div>
   </main>
 
   <section id="hot-pane">

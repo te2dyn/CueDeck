@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('api', {
   onMenu: (cb) => ipcRenderer.on('menu', (_e, a) => cb(a)),
   onDisplaysChanged: (cb) => ipcRenderer.on('displays-changed', (_e, d) => cb(d)),
   onMirrorStatus: (cb) => ipcRenderer.on('mirror-status', (_e, m) => cb(m)),
+  onOutputPreview: (cb) => ipcRenderer.on('output-preview', (_e, f) => cb(f)),
+  enablePreview: (on) => ipcRenderer.send('preview-enable', on),
   openDisplaySettings: () => ipcRenderer.send('open-display-settings'),
 
   // Écrans
