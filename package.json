@@ -1,7 +1,7 @@
 {
   "name": "cuedeck",
   "productName": "CueDeck",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Logiciel de régie : cues audio, vidéo, image et texte pour présentations et cérémonies",
   "main": "main.js",
   "updateRepo": "te2dyn/CueDeck",

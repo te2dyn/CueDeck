@@ -105,6 +105,33 @@ async function download(asset, dest) {
   if (total && got !== total) throw new Error('Téléchargement incomplet');
 }
 
+// Windows : juste après le téléchargement, l'antivirus analyse souvent l'installeur et le
+// verrouille quelques secondes (erreur EBUSY). On réessaie pendant ~30 s avant d'abandonner.
+async function launchInstaller(file) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(1000);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await new Promise((resolve, reject) => {
+        const child = spawn(file, [], { detached: true, stdio: 'ignore' });
+        child.once('error', reject);
+        child.once('spawn', () => { child.unref(); resolve(); });
+      });
+      return;
+    } catch (err) {
+      const locked = ['EBUSY', 'EACCES', 'EPERM'].includes(err.code);
+      if (!locked || attempt >= 30) {
+        if (locked) shell.showItemInFolder(file); // ouvre le dossier : double-clic sur l'installeur
+        throw new Error(locked
+          ? `L’installeur reste bloqué par Windows (antivirus ?). Le dossier qui le contient vient de s’ouvrir : double-cliquez sur ${path.basename(file)} pour installer la mise à jour.`
+          : err.message);
+      }
+      send('update-progress', 1);
+      await wait(1000);
+    }
+  }
+}
+
 async function install(asset) {
   if (busy) return;
   busy = true;
@@ -140,7 +167,7 @@ async function install(asset) {
       ].join('\n'));
       spawn('/bin/bash', [script], { detached: true, stdio: 'ignore' }).unref();
     } else if (process.platform === 'win32') {
-      spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
+      await launchInstaller(file);
     } else {
       shell.showItemInFolder(file);
       busy = false;
